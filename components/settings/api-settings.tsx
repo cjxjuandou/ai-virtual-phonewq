@@ -9,7 +9,7 @@ import { generateEmbedding, isEmbeddingModelName } from "@/lib/memory-embedding"
 import { ConfirmDialog } from "@/components/ui/modal";
 import { Toggle, Input } from "@/components/ui/form";
 import { Alert } from "@/components/ui/feedback";
-import { determineBaseUrl, simpleLLMCall } from "@/lib/api-helpers";
+import { buildRequestHeaders, determineBaseUrl, isNativeAnthropicApi, simpleLLMCall } from "@/lib/api-helpers";
 
 const DEFAULT_CONFIGS: ApiConfig[] = [
     {
@@ -131,8 +131,11 @@ export function ApiSettings() {
             const url = isGoogleNative
                 ? `${modelsUrl}?key=${encodeURIComponent(config.apiKey)}`
                 : modelsUrl;
-            const headers: Record<string, string> = { "Content-Type": "application/json" };
-            if (!isGoogleNative) headers["Authorization"] = `Bearer ${config.apiKey}`;
+            const isAnthropicNative = isNativeAnthropicApi(config);
+            const headers: Record<string, string> = isAnthropicNative
+                ? buildRequestHeaders(config, baseUrl)
+                : { "Content-Type": "application/json" };
+            if (!isGoogleNative && !isAnthropicNative) headers["Authorization"] = `Bearer ${config.apiKey}`;
 
             const response = await fetch(url, { method: "GET", headers });
 

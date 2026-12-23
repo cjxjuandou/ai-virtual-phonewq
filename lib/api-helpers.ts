@@ -41,6 +41,21 @@ export function buildChatCompletionsUrl(baseUrl: string): string {
 }
 
 /**
+ * Only switch the wire-format token field for official OpenAI GPT-5 models.
+ * Compatibility relays and older models retain their existing behavior.
+ */
+export function openAIOutputTokenField(config: ApiConfig, baseUrl: string): "max_tokens" | "max_completion_tokens" {
+    if (config.provider === "OpenAI" && /^gpt-5(?:[.-]|$)/i.test(config.defaultModel.trim())) {
+        try {
+            if (new URL(baseUrl).origin === "https://api.openai.com") return "max_completion_tokens";
+        } catch {
+            // Invalid/custom URLs keep the legacy field; normal request validation still applies.
+        }
+    }
+    return "max_tokens";
+}
+
+/**
  * Build request headers for an API config.
  * Handles provider-specific headers (OpenRouter, Anthropic, etc.)
  * and custom proxy/relay sites that use standard Bearer auth.
@@ -54,6 +69,8 @@ export function buildRequestHeaders(config: ApiConfig, baseUrl: string): Record<
         // Native Anthropic API uses x-api-key
         headers["x-api-key"] = config.apiKey;
         headers["anthropic-version"] = "2023-06-01";
+        // Float intentionally calls the official API directly with the user's own key.
+        headers["anthropic-dangerous-direct-browser-access"] = "true";
     } else {
         // All others (including Anthropic via proxy/relay) use Bearer token
         headers["Authorization"] = `Bearer ${config.apiKey}`;
@@ -169,7 +186,7 @@ export function buildSimpleLLMRequest(
             model: config.defaultModel,
             messages,
             temperature,
-            ...(max_tokens ? { max_tokens } : {}),
+            ...(max_tokens ? { [openAIOutputTokenField(config, baseUrl)]: max_tokens } : {}),
             ...(stream ? { stream: true } : {}),
         }),
         providerKind: "openai-compatible",

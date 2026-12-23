@@ -6,6 +6,7 @@ import {
     determineBaseUrl,
     isNativeAnthropicApi,
     isNativeGoogleApi,
+    openAIOutputTokenField,
     stripHallucinatedTimestamps,
 } from "./api-helpers";
 import { resolveEnabledGenerationParameters } from "./generation-parameters";
@@ -528,6 +529,10 @@ function buildOpenAICompatibleRequest(
         && (!preset?.enabled_generation_parameters || resolveEnabledGenerationParameters(preset).has("max_tokens"))
     ) {
         body.max_tokens = Math.floor(options.maxTokens);
+    }
+    if (openAIOutputTokenField(config, baseUrl) === "max_completion_tokens" && body.max_tokens !== undefined) {
+        body.max_completion_tokens = body.max_tokens;
+        delete body.max_tokens;
     }
     if (options.stream) body.stream = true;
     if (options.tools?.length) {
